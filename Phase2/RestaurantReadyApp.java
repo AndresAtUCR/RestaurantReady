@@ -18,8 +18,9 @@ public class RestaurantReadyApp {
         String url  = System.getenv().getOrDefault("RR_URL", "");
         String user = System.getenv().getOrDefault("RR_USER", "");
         String pass = System.getenv().getOrDefault("RR_PASS", "");
-    // Error if any of the three are missing, prompt for them (with defaults for URL and user).
+    // If any of the three are missing, prompt for them (with defaults for URL and user).
         if (url.isEmpty()) {
+            // CHANGE THESE DEFAULTS TO MATCH YOUR LOCAL DATABASE SETUP, OR LEAVE THEM AS IS AND ENTER YOUR OWN VALUES WHEN PROMPTED.
             url = promptDefault("JDBC URL", "jdbc:postgresql://localhost:31350/alope759_DB");
             user = promptDefault("DB user", System.getProperty("user.name"));
             pass = prompt("DB password (blank if none)");
@@ -59,7 +60,7 @@ public class RestaurantReadyApp {
         System.out.println("Goodbye.");
     }
 
-    // -- Action wrapper to catch and report errors, so the main loop can continue.
+    // -- Action wrapper to catch and report errors, so the main loop can continue. Heart of Error Handling
     static void run(Action a) {
         try {
             a.run();
@@ -104,7 +105,7 @@ public class RestaurantReadyApp {
         System.out.println("ERROR: " + friendly);
         System.out.println("  [SQLState " + st + "] " + firstLine(msg));
     }
-
+    // ztrims the multi-line message so the output stays short.
     static String firstLine(String s) {
         if (s == null) return "";
         int i = s.indexOf('\n');
@@ -112,17 +113,20 @@ public class RestaurantReadyApp {
     }
 
     // -- Input helpers 
+    // Prints a label and reads a line. If input ends, it exits cleanly instead of crashing.
     static String prompt(String label) {
         System.out.print(label + ": ");
         if (!in.hasNextLine()) { System.out.println(); System.exit(0); }
         return in.nextLine().trim();
     }
 
+    // The same, but an empty Enter uses a default value.
     static String promptDefault(String label, String def) {
         String s = prompt(label + " [" + def + "]");
         return s.isEmpty() ? def : s;
     }
 
+    // Requires a non-empty value, enforces the length limit, applies the character whitelist.
     static String readText(String label, int max) {
         String s = prompt(label);
         if (s.isEmpty()) throw new IllegalArgumentException(label + " is required.");
@@ -133,6 +137,7 @@ public class RestaurantReadyApp {
         return s;
     }
 
+    // Requires a positive whole number (for IDs, quantities, etc.).
     static int readId(String label) {
         String s = prompt(label);
         if (s.isEmpty()) throw new IllegalArgumentException(label + " is required.");
@@ -145,6 +150,7 @@ public class RestaurantReadyApp {
         }
     }
 
+    // Requires a non-negative decimal with at most 2 decimal places, and not too large.
     static BigDecimal readPrice(String label) {
         String s = prompt(label);
         try {
@@ -159,6 +165,7 @@ public class RestaurantReadyApp {
         }
     }
 
+    // Requires a time in HH:MM or HH:MM:SS format. Uses LocalTime to validate.
     static LocalTime readTime(String label) {
         String s = prompt(label + " (HH:MM)");
         try {
@@ -168,6 +175,7 @@ public class RestaurantReadyApp {
         }
     }
 
+    // Requires a boolean value (y/n, yes/no, true/false).
     static boolean readBool(String label) {
         String s = prompt(label + " (y/n)").toLowerCase();
         if (s.equals("y") || s.equals("yes") || s.equals("true")) return true;
@@ -175,6 +183,7 @@ public class RestaurantReadyApp {
         throw new IllegalArgumentException(label + " must be y or n.");
     }
 
+    // Matches the input case-insensitively against STATUSES and returns the proper spelling, so ready becomes Ready.
     static String readStatus(String label) {
         String s = prompt(label + " " + STATUSES);
         for (String st : STATUSES) if (st.equalsIgnoreCase(s)) return st;
@@ -182,6 +191,8 @@ public class RestaurantReadyApp {
     }
 
     // -- JDBC helpers
+    /* Loops through the parameters and fills ? placeholders with setObject. 
+    Converts LocalTime to java.sql.Time, which JDBC understands. */
     static void bind(PreparedStatement ps, Object... p) throws SQLException {
         for (int i = 0; i < p.length; i++) {
             Object o = p[i];
@@ -190,7 +201,9 @@ public class RestaurantReadyApp {
         }
     }
 
-    /** INSERT / UPDATE / DELETE through a PreparedStatement. Returns rows affected. */
+    /* Runs INSERT, UPDATE or DELETE through a PreparedStatement and 
+    returns the number of rows changed. 
+    The try form closes the statement automatically.*/
     static int exec(String sql, Object... p) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             bind(ps, p);
@@ -198,6 +211,7 @@ public class RestaurantReadyApp {
         }
     }
 
+    /* Runs a SELECT query through a PreparedStatement and prints the results. */
     static void query(String sql, Object... p) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             bind(ps, p);
@@ -205,6 +219,7 @@ public class RestaurantReadyApp {
         }
     }
 
+    /* Prints the results of a SELECT query. */
     static void printResult(ResultSet rs) throws SQLException {
         ResultSetMetaData md = rs.getMetaData();
         int n = md.getColumnCount();
@@ -237,7 +252,7 @@ public class RestaurantReadyApp {
         System.out.println("(" + rows.size() + " row" + (rows.size() == 1 ? "" : "s") + ")");
     }
 
-    // == INSERT
+    // == INSERTS
     static void insertMenu() {
         System.out.println("\n-- Insert --");
         System.out.println(" 1) Restaurant   2) Employee   3) Menu item   4) Order source");
@@ -422,7 +437,7 @@ public class RestaurantReadyApp {
         }
     }
 
-    /** Enforces: Pending -> Preparing -> Ready -> Completed (Canceled any time); final orders are locked. */
+    /* Enforces: Pending -> Preparing -> Ready -> Completed (Canceled any time); final orders are locked. */
     static void updateOrderStatus() throws SQLException {
         int id = readId("customerOrderID");
         String next = readStatus("new status");
@@ -457,7 +472,7 @@ public class RestaurantReadyApp {
         }
     }
 
-    /** Table/column names come from the hard-coded calls above, never from the user. */
+    /* Table/column names come from the hard-coded calls above, never from the user. */
     static void deleteById(String table, String idCol) throws SQLException {
         int id = readId(idCol);
         int n = exec("DELETE FROM " + table + " WHERE " + idCol + " = ?", id);
