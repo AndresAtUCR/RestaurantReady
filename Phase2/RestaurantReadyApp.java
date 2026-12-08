@@ -21,7 +21,7 @@ public class RestaurantReadyApp {
     // If any of the three are missing, prompt for them (with defaults for URL and user).
         if (url.isEmpty()) {
             // CHANGE THESE DEFAULTS TO MATCH YOUR LOCAL DATABASE SETUP, OR LEAVE THEM AS IS AND ENTER YOUR OWN VALUES WHEN PROMPTED.
-            url = promptDefault("JDBC URL", "jdbc:postgresql://localhost:31350/alope759_DB");
+            url = promptDefault("JDBC URL", "jdbc:postgresql://localhost:xxxxx/xxxxx_DB");  // <-- CHANGE THIS PORT AND DATABASE NAME TO MATCH YOUR LOCAL SETUP
             user = promptDefault("DB user", System.getProperty("user.name"));
             pass = prompt("DB password (blank if none)");
         }
